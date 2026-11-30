@@ -62,8 +62,8 @@ const V3=THREE.Vector3;
 const pick=async n=>{for(const d of['assets','assests']){const u=`./${d}/${n}`;try{if((await fetch(u,{method:'HEAD'})).ok)return u}catch(e){}}return`./assets/${n}`};
 const GLB=await pick('porsche-911-gt3-rs_2023.glb'),KITA=await pick('kita_driver.glb'),AQUA=await pick('aqua_chibi.glb');
 // ---- tweak these if the driver or the dancer is off (units are metres, car model frame: -x = driver side, -z = nose, +y = up) ----
-const SEAT=new V3(-.42,.38,.22),EYE=new V3(-.42,1.08,.2),LOOK=new V3(-.3,.8,-1.6),DASH=new V3(-.28,.8,-.5);
-const KS=.0048,KYAW=Math.PI; // driver scale; KYAW=0 if she sits facing the tail
+const SEAT=new V3(-.42,.55,.18),EYE=new V3(-.42,1.09,.18),LOOK=new V3(-.3,.8,-1.6),DASH=new V3(-.12,.94,-.72);
+const KS=.44,KYAW=Math.PI; // driver scale (her file is 3.14 units tall); KYAW=0 if she sits facing the tail
 const $=s=>document.querySelector(s),cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),seg=(p,a,b)=>cl((p-a)/(b-a)),
 sm=t=>t*t*(3-2*t),lerp=(a,b,t)=>a+(b-a)*t;
 
@@ -111,7 +111,7 @@ new GLTFLoader().load(KITA,g=>{try{
     f('thigh_stretch',-1.45);f('leg_stretch',1.45);f('foot',-.05);f('arm_stretch',-.9);f('forearm_stretch',-.7)});
   dr.rotation.y=KYAW;dr.updateMatrixWorld(true);
   const hip=new V3(),h2=new V3(),a=B('thigh_stretchl'),b=B('thigh_stretchr');
-  if(a&&b){a.getWorldPosition(hip);b.getWorldPosition(h2);hip.add(h2).multiplyScalar(.5)}
+  if(a&&b){a.getWorldPosition(hip);b.getWorldPosition(h2);hip.add(h2).multiplyScalar(.5)}else hip.set(0,1.6*KS,0);
   dr.position.copy(SEAT).sub(hip);
   rs.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;o.castShadow=true;
     (Array.isArray(o.material)?o.material:[o.material]).forEach(mt=>mt.clippingPlanes=[pC]);
@@ -138,14 +138,14 @@ new GLTFLoader().load(GLB,g=>{
   const pivot=(nodes,at)=>{const p=new THREE.Object3D();p.position.copy(at);car.add(p);car.updateMatrixWorld(true);nodes.forEach(n=>p.attach(n));return p};
   [['Paint17','Paint25','Paint16','Paint26','Glass0041','Coloured0011','Coloured0071','Secondary2'],
    ['Paint19','Paint28','Paint18','Paint27','Glass0051','Coloured0031','Coloured0041','Secondary3']].forEach(list=>{
-    const ns=list.map(by).filter(Boolean);
+    const ns=list.map(by).filter(Boolean);if(!ns.length)return;
     // hinge from the door panel only (mirror and trim stick out and used to push the hinge off the body)
     const pb=new THREE.Box3().expandByObject(ns[0],true),ce=pb.getCenter(new V3());
     const side=ce.x<0?-1:1;
     const p=pivot(ns,new V3(ce.x,pb.min.y,pb.min.z+.03)); // front edge (front = -z), mid-thickness
     p.userData.side=side;doors.push(p)});
   for(let k=1;k<=4;k++){
-    const ns=['Tire'+k,'Centerlock'+k,'Wheel01lf016'+k,'Paint'+(2*k-1),'Paint'+(2*k)].map(by).filter(Boolean);
+    const ns=['Tire'+k,'Centerlock'+k,'Wheel01lf016'+k,'Paint'+(2*k-1),'Paint'+(2*k)].map(by).filter(Boolean);if(!ns.length)continue;
     const cn=new THREE.Box3().expandByObject(ns[0],true).getCenter(new V3());wheels.push(pivot(ns,cn))}
   // exploded view: every remaining part gets a pivot at its own centre so it can float and spin in place
   const hs=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)};
