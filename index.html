@@ -9,7 +9,7 @@
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#000;font-family:"Helvetica Neue",Arial,sans-serif;color:#111}
 body.dk{color:#fff}
-#scroll{height:3400vh}
+#scroll{height:4000vh}
 #stage{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;background:#f4f4f2}
 #sw{position:absolute;top:-10%;bottom:-10%;left:-30%;width:160%;transform:translateX(-140%) skewX(-18deg);z-index:1}
 #big{position:absolute;left:50%;top:44%;z-index:2;font-weight:900;font-size:min(34vw,40vh);letter-spacing:-.02em;white-space:nowrap;color:transparent;-webkit-text-stroke:2px currentColor;opacity:.14;will-change:transform}
@@ -42,6 +42,7 @@ body.dk{color:#fff}
   <div class="ch bot" id="c1"><small>PAINT · CARBON · GLASS</small><h2>Now it <i>lives.</i></h2><p>Color sweeps across the body, nose to tail.</p></div>
   <div class="ch top" id="c2"><small>ACCESS</small><h2>Step <i>in.</i></h2><p>Doors open. The cockpit is built for one purpose.</p></div>
   <div class="ch bot" id="cx"><small>ENGINEERING</small><h2>Piece by <i>piece.</i></h2><p>Every part floats free, then finds its place again.</p></div>
+  <div class="ch top" id="cz"><small>YOUR VIEW</small><h2>Take the <i>seat.</i></h2></div>
   <div class="ch bot" id="c3"><small>AERODYNAMICS</small><h2>Air is <i>glue.</i></h2><p>The swan-neck wing presses the car into the road.</p></div>
   <div class="ch top" id="c4"><small>FLAT-SIX · 4.0 L</small><h2><span class="n" data-v="518">0</span> <i>HP</i></h2><p>Redline at <span class="n" data-v="9000">0</span> rpm. Naturally aspirated.</p></div>
   <div class="ch bot" id="c5"><small>BORN ON TRACK</small><h2>Made to <i>attack.</i></h2><p>Every surface has a job.</p></div>
@@ -57,8 +58,12 @@ import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 
-const GLB=await(async()=>{for(const u of['./assets/porsche-911-gt3-rs_2023.glb','./assests/porsche-911-gt3-rs_2023.glb']){try{if((await fetch(u,{method:'HEAD'})).ok)return u}catch(e){}}return'./assets/porsche-911-gt3-rs_2023.glb'})(); // accepts assets/ or assests/
 const V3=THREE.Vector3;
+const pick=async n=>{for(const d of['assets','assests']){const u=`./${d}/${n}`;try{if((await fetch(u,{method:'HEAD'})).ok)return u}catch(e){}}return`./assets/${n}`};
+const GLB=await pick('porsche-911-gt3-rs_2023.glb'),KITA=await pick('kita_driver.glb'),AQUA=await pick('aqua_chibi.glb');
+// ---- tweak these if the driver or the dancer is off (units are metres, car model frame: -x = driver side, -z = nose, +y = up) ----
+const SEAT=new V3(-.42,.38,.22),EYE=new V3(-.42,1.08,.2),LOOK=new V3(-.3,.8,-1.6),DASH=new V3(-.28,.8,-.5);
+const KS=.0048,KYAW=Math.PI; // driver scale; KYAW=0 if she sits facing the tail
 const $=s=>document.querySelector(s),cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),seg=(p,a,b)=>cl((p-a)/(b-a)),
 sm=t=>t*t*(3-2*t),lerp=(a,b,t)=>a+(b-a)*t;
 
@@ -67,7 +72,7 @@ r.setPixelRatio(Math.min(devicePixelRatio,2));r.toneMapping=THREE.ACESFilmicTone
 r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.localClippingEnabled=true;
 const sc=new THREE.Scene();
 sc.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;
-const cam=new THREE.PerspectiveCamera(38,1,.1,400);
+const cam=new THREE.PerspectiveCamera(38,1,.05,400);
 const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(5,9,4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
 Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:1,far:30});sun.shadow.bias=-.0004;sc.add(sun,sun.target);
 const floor=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.ShadowMaterial({opacity:.4}));
@@ -91,6 +96,32 @@ const doors=[],wheels=[],sketches=[],items=[];
 const glow=new THREE.PointLight(0xd5001c,0,12);glow.position.set(0,1.2,0);sc.add(glow);
 function ready(){$('#ld').style.opacity=0;setTimeout(()=>$('#ld').remove(),900)}
 
+let got=0;const done=()=>{if(++got===3)ready()};
+let driver=null,aqua=null,mixer=null;const hideHead=[];
+new GLTFLoader().load(KITA,g=>{try{
+  const dr=new THREE.Group(),rs=g.scene;dr.add(rs);dr.scale.setScalar(KS);
+  const B=n=>{let o=null;rs.traverse(x=>{if(!o&&x.isBone&&x.name.toLowerCase().startsWith(n))o=x});return o};
+  const X=new V3(1,0,0);
+  const rotW=(b,ang)=>{b.updateWorldMatrix(true,false);const wq=new THREE.Quaternion(),pq=new THREE.Quaternion();
+    b.getWorldQuaternion(wq);b.parent.getWorldQuaternion(pq);
+    b.quaternion.copy(pq.invert().multiply(new THREE.Quaternion().setFromAxisAngle(X,ang).multiply(wq)));b.updateMatrixWorld(true)};
+  dr.updateMatrixWorld(true);
+  // seated pose, applied as world-axis rotations (character faces +z while posing)
+  ['l','r'].forEach(sd=>{const f=(n,a)=>{const b=B(n+sd);if(b)rotW(b,a)};
+    f('thigh_stretch',-1.45);f('leg_stretch',1.45);f('foot',-.05);f('arm_stretch',-.9);f('forearm_stretch',-.7)});
+  dr.rotation.y=KYAW;dr.updateMatrixWorld(true);
+  const hip=new V3(),h2=new V3(),a=B('thigh_stretchl'),b=B('thigh_stretchr');
+  if(a&&b){a.getWorldPosition(hip);b.getWorldPosition(h2);hip.add(h2).multiplyScalar(.5)}
+  dr.position.copy(SEAT).sub(hip);
+  rs.traverse(o=>{if(o.isMesh||o.isSkinnedMesh){o.frustumCulled=false;o.castShadow=true;
+    (Array.isArray(o.material)?o.material:[o.material]).forEach(mt=>mt.clippingPlanes=[pC]);
+    if(/^(head|hair|oh_mesh|ribbon)/i.test(o.name))hideHead.push(o)}});
+  car.add(dr);driver=dr;
+  items.push({o:dr,b:dr.position.clone(),v:new V3(-.6,1.8,.4),d:.12,ph:2,rot:false});
+ }catch(e){console.warn('driver setup failed',e)}done()},undefined,()=>done());
+new GLTFLoader().load(AQUA,g=>{aqua=g.scene;aqua.scale.setScalar(.05);aqua.position.copy(DASH);aqua.visible=false;
+  aqua.traverse(o=>{o.frustumCulled=false});car.add(aqua);
+  mixer=new THREE.AnimationMixer(aqua);g.animations.forEach(c=>mixer.clipAction(c).play());done()},undefined,()=>done());
 new GLTFLoader().load(GLB,g=>{
   const m=g.scene;car.add(m);car.updateMatrixWorld(true);
   let bx=new THREE.Box3().setFromObject(m,true),sz=bx.getSize(new V3());
@@ -127,7 +158,7 @@ new GLTFLoader().load(GLB,g=>{
     const v=o.position.clone().sub(ctr);if(v.length()<.5)v.set(hs(i)-.5,.4+hs(i+9),hs(i+5)-.5);
     v.normalize().multiplyScalar(.9+hs(i+2)*1.6);v.y+=.5+hs(i+7)*1.1;
     items.push({o,b:o.position.clone(),v,d:hs(i+3),ph:hs(i+4)*6.28,rot:parts.includes(o),rx:(hs(i+11)-.5)*.9,ry:(hs(i+12)-.5)*.9,rz:(hs(i+13)-.5)*.9,s:hs(i+14)-.5})});
-  car.rotation.y=Math.PI;ready();
+  car.rotation.y=Math.PI;done();
 },e=>{if(e.total)$('#ld').textContent='LOADING '+Math.round(e.loaded/e.total*100)+'%'},
  ()=>{$('#ld').textContent='MODEL NOT FOUND — check the folder name and file name of the .glb'});
 
@@ -175,14 +206,21 @@ function loop(){
   requestAnimationFrame(loop);time+=.016;
   const raw=cl(scrollY/(document.body.scrollHeight-innerHeight));
   ps+=(raw-ps)*.06;
-  const X0=.32,E=.15,ex=seg(ps,X0,X0+E);
-  const p=ps<X0?ps:ps<X0+E?X0:X0+(ps-X0-E)/(1-X0-E)*(1-X0); // timeline pauses while the parts floatbar.style.width=raw*100+'%';
+  const X0=.32,E=.15,Y0=.86,ex=seg(ps,X0,X0+E),pv=seg(ps,Y0,1);
+  const p=ps<X0?ps:ps<X0+E?X0:ps<Y0?X0+(ps-X0-E)/(Y0-X0-E)*(1-X0):1; // timeline pauses while the parts float
+  bar.style.width=raw*100+'%';
 
-  const fv=path(p),asp=innerWidth/innerHeight,pull=asp<1?(1/asp)*.55:1;
+  let fv=path(p);const asp=innerWidth/innerHeight,pull=asp<1?(1/asp)*.55:1;
   cp.copy(tt).add(tan.copy(tp).sub(tt).multiplyScalar(pull));
   const w=(ex>0&&ex<1)?sm(seg(ex,0,.1))*(1-sm(seg(ex,.9,1))):0;
   if(w>0){const a=.6+ex*Math.PI*1.5,R=lerp(6.5,9.5,Math.sin(ex*Math.PI))*pull;
     cp.lerp(tan.set(Math.sin(a)*R,2.4+1.4*Math.sin(ex*Math.PI),Math.cos(a)*R),w);tt.lerp(tan.set(0,1,0),w)}
+  if(pv>0){ // final: swing to the driver door, look in at her, then slide into her eyes
+    car.updateMatrixWorld(true);const L=(x,y,z)=>car.localToWorld(new V3(x,y,z));
+    const s1=sm(seg(pv,0,.25)),s2=sm(seg(pv,.25,.55)),s3=sm(seg(pv,.55,.92));
+    cp.lerp(L(-6,2.6,-3),s1);tt.lerp(L(0,.6,0),s1);fv=lerp(fv,40,s1);
+    cp.lerp(L(-2.2,1.5,.5),s2);tt.lerp(L(-.4,.8,.2),s2);fv=lerp(fv,36,s2);
+    cp.lerp(L(EYE.x,EYE.y,EYE.z),s3);tt.lerp(L(LOOK.x,LOOK.y,LOOK.z),s3);fv=lerp(fv,72,s3)}
   cam.position.set(cp.x+mx*.6,cp.y-my*.3+(p>.64&&p<.77?Math.sin(time*50)*.01:0),cp.z);
   cam.lookAt(tt);cam.fov=asp<1?fv*1.25:fv;cam.updateProjectionMatrix();
 
@@ -193,7 +231,7 @@ function loop(){
   sketches.forEach(k=>k.visible=s>-3.1);
 
   // doors: open, hold, close
-  const open=sm(seg(p,.19,.24))*(1-sm(seg(p,.29,.32)));
+  const open=Math.max(sm(seg(p,.19,.24))*(1-sm(seg(p,.29,.32))),sm(seg(pv,.2,.35)));
   doors.forEach(d=>d.rotation.y=d.userData.side*open*.8);
 
   // car drives the P
@@ -203,6 +241,9 @@ function loop(){
   tg.setDrawRange(0,Math.max(0,Math.floor(t*NP))*6);
   sun.position.set(q.x+5,9,q.z+4);sun.target.position.set(q.x,0,q.z);
 
+  if(mixer)mixer.update(.016);
+  if(aqua){aqua.visible=pv>.4;aqua.scale.setScalar(.05*sm(seg(pv,.4,.55)))}
+  hideHead.forEach(n=>n.visible=pv<.78);
   // exploded view
   if(ex>0&&ex<1){items.forEach(it=>{const o=it.o,
       f=sm(seg(ex,it.d*.2,it.d*.2+.3))*(1-sm(seg(ex,.62+it.d*.18,.62+it.d*.18+.26)));
@@ -228,6 +269,8 @@ function loop(){
   CH.forEach(([id,a,b])=>{const e=$('#'+id),u=seg(p,a,b),o=Math.min(seg(u,0,.2),1-seg(u,.8,1));
     e.style.opacity=o;e.style.transform=`translateY(${(u<.5?1-seg(u,0,.2):-seg(u,.8,1))*40}px)`});
   {const e=$('#cx'),u=ex>0&&ex<1?seg(ex,.04,.96):0,o=Math.min(seg(u,0,.15),1-seg(u,.85,1));e.style.opacity=o;e.style.transform=`translateY(${(1-o)*30}px)`}
+  {const f=$('#fin');f.style.opacity=sm(seg(p,.93,.99))*(1-sm(seg(pv,0,.12)));
+   const e=$('#cz'),o=Math.min(seg(pv,.3,.4),1-seg(pv,.6,.7));e.style.opacity=o;e.style.transform=`translateY(${(1-o)*30}px)`}
   $('#word').style.letterSpacing=(.5-.4*sm(seg(p,.93,.99)))+'em';
   nums.forEach(n=>{const o=parseFloat(n.closest('.ch').style.opacity||0),v=parseFloat(n.dataset.v);
     n.textContent=(v*sm(o)).toFixed(n.dataset.d|0).replace(/\B(?=(\d{3})+(?!\d))/g,',')});
