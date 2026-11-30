@@ -9,7 +9,7 @@
 *{margin:0;padding:0;box-sizing:border-box}
 body{background:#000;font-family:"Helvetica Neue",Arial,sans-serif;color:#111}
 body.dk{color:#fff}
-#scroll{height:2800vh}
+#scroll{height:3400vh}
 #stage{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;background:#f4f4f2}
 #sw{position:absolute;top:-10%;bottom:-10%;left:-30%;width:160%;transform:translateX(-140%) skewX(-18deg);z-index:1}
 #big{position:absolute;left:50%;top:44%;z-index:2;font-weight:900;font-size:min(34vw,40vh);letter-spacing:-.02em;white-space:nowrap;color:transparent;-webkit-text-stroke:2px currentColor;opacity:.14;will-change:transform}
@@ -41,6 +41,7 @@ body.dk{color:#fff}
   <div class="ch top" id="c0"><small>CONCEPT · 992</small><h2>911 <i>GT3 RS</i></h2><p>Every great car starts as a line. Scroll.</p></div>
   <div class="ch bot" id="c1"><small>PAINT · CARBON · GLASS</small><h2>Now it <i>lives.</i></h2><p>Color sweeps across the body, nose to tail.</p></div>
   <div class="ch top" id="c2"><small>ACCESS</small><h2>Step <i>in.</i></h2><p>Doors open. The cockpit is built for one purpose.</p></div>
+  <div class="ch bot" id="cx"><small>ENGINEERING</small><h2>Piece by <i>piece.</i></h2><p>Every part floats free, then finds its place again.</p></div>
   <div class="ch bot" id="c3"><small>AERODYNAMICS</small><h2>Air is <i>glue.</i></h2><p>The swan-neck wing presses the car into the road.</p></div>
   <div class="ch top" id="c4"><small>FLAT-SIX · 4.0 L</small><h2><span class="n" data-v="518">0</span> <i>HP</i></h2><p>Redline at <span class="n" data-v="9000">0</span> rpm. Naturally aspirated.</p></div>
   <div class="ch bot" id="c5"><small>BORN ON TRACK</small><h2>Made to <i>attack.</i></h2><p>Every surface has a job.</p></div>
@@ -86,7 +87,8 @@ const scan=new THREE.Mesh(new THREE.PlaneGeometry(5,2.4),new THREE.MeshBasicMate
 scan.position.y=1.2;sc.add(scan);
 
 const rig=new THREE.Group(),car=new THREE.Group();sc.add(rig);rig.add(car);
-const doors=[],wheels=[],sketches=[];
+const doors=[],wheels=[],sketches=[],items=[];
+const glow=new THREE.PointLight(0xd5001c,0,12);glow.position.set(0,1.2,0);sc.add(glow);
 function ready(){$('#ld').style.opacity=0;setTimeout(()=>$('#ld').remove(),900)}
 
 new GLTFLoader().load(GLB,g=>{
@@ -114,6 +116,17 @@ new GLTFLoader().load(GLB,g=>{
   for(let k=1;k<=4;k++){
     const ns=['Tire'+k,'Centerlock'+k,'Wheel01lf016'+k,'Paint'+(2*k-1),'Paint'+(2*k)].map(by).filter(Boolean);
     const cn=new THREE.Box3().expandByObject(ns[0],true).getCenter(new V3());wheels.push(pivot(ns,cn))}
+  // exploded view: every remaining part gets a pivot at its own centre so it can float and spin in place
+  const hs=i=>{const x=Math.sin(i*127.1+311.7)*43758.5453;return x-Math.floor(x)};
+  let root=null;m.traverse(x=>{if(!root&&x.name.startsWith('2025 Porsche'))root=x});
+  const loose=root?root.children.slice():[];
+  const parts=[];
+  loose.forEach(wr=>{const b=new THREE.Box3().setFromObject(wr);if(b.isEmpty())return;parts.push(pivot([wr],b.getCenter(new V3())))});
+  const ctr=new V3(0,.8,0);
+  [...doors,...wheels,...parts].forEach((o,i)=>{
+    const v=o.position.clone().sub(ctr);if(v.length()<.5)v.set(hs(i)-.5,.4+hs(i+9),hs(i+5)-.5);
+    v.normalize().multiplyScalar(.9+hs(i+2)*1.6);v.y+=.5+hs(i+7)*1.1;
+    items.push({o,b:o.position.clone(),v,d:hs(i+3),ph:hs(i+4)*6.28,rot:parts.includes(o),rx:(hs(i+11)-.5)*.9,ry:(hs(i+12)-.5)*.9,rz:(hs(i+13)-.5)*.9,s:hs(i+14)-.5})});
   car.rotation.y=Math.PI;ready();
 },e=>{if(e.total)$('#ld').textContent='LOADING '+Math.round(e.loaded/e.total*100)+'%'},
  ()=>{$('#ld').textContent='MODEL NOT FOUND — check the folder name and file name of the .glb'});
@@ -153,7 +166,7 @@ const CH=[['c0',-.01,.07],['c1',.09,.16],['c2',.19,.31],['c3',.34,.41],['c4',.43
 const BG=['#f4f4f2','#d9d9d6','#17171a','#0b0b0d'],AT=[.12,.34,.77];
 const stage=$('#stage'),sw=$('#sw'),big=$('#big'),bar=$('#bar');
 const nums=[...document.querySelectorAll('.n')];
-let ps=0,time=0,mx=0,my=0;
+let ps=0,time=0,mx=0,my=0,wasEx=false;
 addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
 function resize(){r.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
@@ -161,10 +174,15 @@ addEventListener('resize',resize);resize();
 function loop(){
   requestAnimationFrame(loop);time+=.016;
   const raw=cl(scrollY/(document.body.scrollHeight-innerHeight));
-  ps+=(raw-ps)*.06;const p=ps;bar.style.width=raw*100+'%';
+  ps+=(raw-ps)*.06;
+  const X0=.32,E=.15,ex=seg(ps,X0,X0+E);
+  const p=ps<X0?ps:ps<X0+E?X0:X0+(ps-X0-E)/(1-X0-E)*(1-X0); // timeline pauses while the parts floatbar.style.width=raw*100+'%';
 
   const fv=path(p),asp=innerWidth/innerHeight,pull=asp<1?(1/asp)*.55:1;
   cp.copy(tt).add(tan.copy(tp).sub(tt).multiplyScalar(pull));
+  const w=(ex>0&&ex<1)?sm(seg(ex,0,.1))*(1-sm(seg(ex,.9,1))):0;
+  if(w>0){const a=.6+ex*Math.PI*1.5,R=lerp(6.5,9.5,Math.sin(ex*Math.PI))*pull;
+    cp.lerp(tan.set(Math.sin(a)*R,2.4+1.4*Math.sin(ex*Math.PI),Math.cos(a)*R),w);tt.lerp(tan.set(0,1,0),w)}
   cam.position.set(cp.x+mx*.6,cp.y-my*.3+(p>.64&&p<.77?Math.sin(time*50)*.01:0),cp.z);
   cam.lookAt(tt);cam.fov=asp<1?fv*1.25:fv;cam.updateProjectionMatrix();
 
@@ -185,6 +203,14 @@ function loop(){
   tg.setDrawRange(0,Math.max(0,Math.floor(t*NP))*6);
   sun.position.set(q.x+5,9,q.z+4);sun.target.position.set(q.x,0,q.z);
 
+  // exploded view
+  if(ex>0&&ex<1){items.forEach(it=>{const o=it.o,
+      f=sm(seg(ex,it.d*.2,it.d*.2+.3))*(1-sm(seg(ex,.62+it.d*.18,.62+it.d*.18+.26)));
+    o.position.copy(it.b);o.position.addScaledVector(it.v,f);o.position.y+=Math.sin(time*.9+it.ph)*.04*f;
+    if(it.rot)o.rotation.set(it.rx*f+time*.15*f*it.s,it.ry*f,it.rz*f)});wasEx=true}
+  else if(wasEx){items.forEach(it=>{it.o.position.copy(it.b);if(it.rot)it.o.rotation.set(0,0,0)});wasEx=false}
+  glow.intensity=60*Math.max(0,Math.sin(ex*Math.PI))*(ex>0&&ex<1?1:0);
+
   // chase drive (car stays, road moves)
   const drive=seg(p,.58,.64)*(1-seg(p,.74,.78));
   car.position.y=drive*Math.sin(time*40)*.006;car.rotation.x=drive*(.012+Math.sin(time*9)*.004);
@@ -201,6 +227,7 @@ function loop(){
 
   CH.forEach(([id,a,b])=>{const e=$('#'+id),u=seg(p,a,b),o=Math.min(seg(u,0,.2),1-seg(u,.8,1));
     e.style.opacity=o;e.style.transform=`translateY(${(u<.5?1-seg(u,0,.2):-seg(u,.8,1))*40}px)`});
+  {const e=$('#cx'),u=ex>0&&ex<1?seg(ex,.04,.96):0,o=Math.min(seg(u,0,.15),1-seg(u,.85,1));e.style.opacity=o;e.style.transform=`translateY(${(1-o)*30}px)`}
   $('#word').style.letterSpacing=(.5-.4*sm(seg(p,.93,.99)))+'em';
   nums.forEach(n=>{const o=parseFloat(n.closest('.ch').style.opacity||0),v=parseFloat(n.dataset.v);
     n.textContent=(v*sm(o)).toFixed(n.dataset.d|0).replace(/\B(?=(\d{3})+(?!\d))/g,',')});
