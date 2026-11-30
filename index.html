@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>PORSCHE 911 GT3 RS</title>
+<style>
+:root{--r:#d5001c}
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000;font-family:"Helvetica Neue",Arial,sans-serif;color:#111}
+body.dk{color:#fff}
+#scroll{height:1200vh}
+#stage{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden;background:#f4f4f2}
+#sw{position:absolute;top:-10%;bottom:-10%;left:-30%;width:160%;transform:translateX(-140%) skewX(-18deg);z-index:1}
+#big{position:absolute;left:50%;top:44%;z-index:2;font-weight:900;font-size:min(34vw,40vh);letter-spacing:-.02em;white-space:nowrap;color:transparent;-webkit-text-stroke:2px currentColor;opacity:.14;will-change:transform}
+#gl{position:absolute;inset:0;width:100%;height:100%;z-index:3}
+#speed{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;background:repeating-linear-gradient(90deg,transparent 0 6%,rgba(255,255,255,.07) 6.2% 6.5%);mix-blend-mode:screen}
+.ch{position:absolute;left:6vw;right:6vw;z-index:5;opacity:0;pointer-events:none;will-change:transform,opacity}
+.ch small{display:block;font-size:11px;letter-spacing:.4em;font-weight:700;opacity:.7;margin-bottom:1.2vh}
+.ch h2{font-size:min(11vw,9vh);line-height:.95;font-weight:900}
+.ch h2 i{color:var(--r)}
+.ch p{margin-top:1.5vh;font-size:clamp(13px,1.8vw,18px);opacity:.75;max-width:30em}
+.top{top:11vh}.bot{bottom:9vh}
+.n{font-variant-numeric:tabular-nums}
+#brand{position:absolute;left:6vw;top:4vh;z-index:9;font-weight:900;letter-spacing:.4em;font-size:12px}
+#bar{position:fixed;left:0;top:0;height:3px;width:0;background:var(--r);z-index:20}
+#ld{position:fixed;inset:0;background:#0b0b0d;color:#fff;z-index:30;display:flex;align-items:center;justify-content:center;letter-spacing:.4em;font-size:12px;transition:opacity .8s}
+#fin{text-align:center;left:0;right:0;color:#fff}
+#fin a{display:inline-block;margin-top:3vh;padding:14px 36px;border:1px solid #fff;color:#fff;text-decoration:none;letter-spacing:.3em;font-size:12px;pointer-events:auto}
+</style>
+</head>
+<body>
+<div id="bar"></div>
+<div id="ld">LOADING 0%</div>
+<div id="scroll"><div id="stage">
+  <div id="brand">PORSCHE</div>
+  <div id="sw"></div>
+  <div id="big">GT3 RS</div>
+  <canvas id="gl"></canvas>
+  <div id="speed"></div>
+
+  <div class="ch top" id="c0"><small>CONCEPT · 992</small><h2>911 <i>GT3 RS</i></h2><p>Every great car starts as a line. Scroll.</p></div>
+  <div class="ch bot" id="c1"><small>PAINT · CARBON · GLASS</small><h2>Now it <i>lives.</i></h2><p>Color sweeps across the body, nose to tail.</p></div>
+  <div class="ch top" id="c2"><small>ACCESS</small><h2>Step <i>in.</i></h2><p>Doors open. The cockpit is built for one purpose.</p></div>
+  <div class="ch bot" id="c3"><small>FLAT-SIX · 4.0 L</small><h2><span class="n" data-v="518">0</span> <i>HP</i></h2><p>Redline at <span class="n" data-v="9000">0</span> rpm. Naturally aspirated.</p></div>
+  <div class="ch top" id="c4"><small>LAUNCH</small><h2>0–60 in <span class="n" data-v="3.0" data-d="1">0</span><i>s</i></h2><p>Nothing in the way.</p></div>
+  <div class="ch bot" id="c5"><small>TOP SPEED</small><h2><span class="n" data-v="184">0</span> <i>MPH</i></h2><p>Stability is a feeling you hear first.</p></div>
+  <div class="ch top" id="fin"><small>PORSCHE</small><h2>911 <i>GT3 RS</i></h2><a href="#">EXPLORE</a><p style="margin:3vh auto 0;font-size:10px;letter-spacing:.2em;opacity:.5">UNOFFICIAL FAN CONCEPT</p></div>
+</div></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+
+const GLB='./assets/porsche-911-gt3-rs_2023.glb';
+const V3=THREE.Vector3;
+const $=s=>document.querySelector(s),cl=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),seg=(p,a,b)=>cl((p-a)/(b-a)),
+sm=t=>t*t*(3-2*t),lerp=(a,b,t)=>a+(b-a)*t;
+
+const r=new THREE.WebGLRenderer({canvas:$('#gl'),antialias:true,alpha:true});
+r.setPixelRatio(Math.min(devicePixelRatio,2));r.toneMapping=THREE.ACESFilmicToneMapping;r.toneMappingExposure=1.05;
+r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;r.localClippingEnabled=true;
+const sc=new THREE.Scene();
+sc.environment=new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(),.04).texture;
+const cam=new THREE.PerspectiveCamera(38,1,.1,300);
+const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(5,9,4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:1,far:30});sun.shadow.bias=-.0004;sc.add(sun);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(300,300),new THREE.ShadowMaterial({opacity:.4}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;sc.add(floor);
+
+// ---- sketch <-> color reveal (sweeps along world z, nose to tail) ----
+const pC=new THREE.Plane(new V3(0,0,1),-3.2);
+const sketchMat=new THREE.ShaderMaterial({
+  uniforms:{uS:{value:3.2}},side:THREE.DoubleSide,
+  vertexShader:`varying vec3 vN;varying vec3 vV;varying vec3 vW;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalMatrix*normal;vV=-mv.xyz;vW=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*mv;}`,
+  fragmentShader:`uniform float uS;varying vec3 vN;varying vec3 vV;varying vec3 vW;
+  void main(){if(vW.z>=uS)discard;vec3 n=normalize(vN),v=normalize(vV);if(!gl_FrontFacing)n=-n;
+  float f=1.-abs(dot(n,v));float line=smoothstep(.55,.8,f);float l=dot(n,normalize(vec3(.4,.8,.5)))*.5+.5;
+  float h=step(.8,fract((gl_FragCoord.x+gl_FragCoord.y)*.3))*step(l,.5)*.3;
+  gl_FragColor=vec4(mix(vec3(.97),vec3(.06),clamp(line+h,0.,1.)),1.);}`});
+const scan=new THREE.Mesh(new THREE.PlaneGeometry(5,2.4),new THREE.MeshBasicMaterial({color:0xd5001c,transparent:true,opacity:0,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,depthWrite:false}));
+scan.position.y=1.2;sc.add(scan);
+
+const car=new THREE.Group();sc.add(car);
+const doors=[],wheels=[],sketches=[];
+function ready(){$('#ld').style.opacity=0;setTimeout(()=>$('#ld').remove(),900)}
+
+new GLTFLoader().load(GLB,g=>{
+  const m=g.scene;car.add(m);car.updateMatrixWorld(true);
+  let bx=new THREE.Box3().setFromObject(m,true),sz=bx.getSize(new V3());
+  m.scale.setScalar(4.5/Math.max(sz.x,sz.z));car.updateMatrixWorld(true);
+  bx.setFromObject(m,true);const c=bx.getCenter(new V3());
+  m.position.set(-c.x,-bx.min.y,-c.z);car.updateMatrixWorld(true);
+
+  const meshes=[];m.traverse(o=>{if(o.isMesh)meshes.push(o)});
+  meshes.forEach(o=>{const mt=o.material;
+    if(!(mt.transmission>0||/glass/i.test(mt.name))){const sk=new THREE.Mesh(o.geometry,sketchMat);o.add(sk);sketches.push(sk)}
+    mt.clippingPlanes=[pC];o.castShadow=true;mt.envMapIntensity=1.2});
+
+  // parts are unnamed meshes grouped by material; door/wheel groups found from geometry
+  const by=n=>{let o=null;m.traverse(x=>{if(!o&&x.name.startsWith(n+'_'))o=x});return o};
+  const pivot=(nodes,at)=>{const p=new THREE.Object3D();p.position.copy(at);car.add(p);car.updateMatrixWorld(true);nodes.forEach(n=>p.attach(n));return p};
+  [['Paint17','Paint25','Paint16','Paint26','Glass0041','Coloured0011','Coloured0071','Secondary2'],
+   ['Paint19','Paint28','Paint18','Paint27','Glass0051','Coloured0031','Coloured0041','Secondary3']].forEach(list=>{
+    const ns=list.map(by).filter(Boolean),b=new THREE.Box3();ns.forEach(n=>b.expandByObject(n,true));
+    const side=b.getCenter(new V3()).x<0?-1:1;
+    const p=pivot(ns,new V3(side<0?b.min.x:b.max.x,b.min.y,b.min.z)); // hinge: front edge, outer side (front = -z)
+    p.userData.side=side;doors.push(p)});
+  for(let k=1;k<=4;k++){
+    const ns=['Tire'+k,'Centerlock'+k,'Wheel01lf016'+k,'Paint'+(2*k-1),'Paint'+(2*k)].map(by).filter(Boolean);
+    const cn=new THREE.Box3().expandByObject(ns[0],true).getCenter(new V3());wheels.push(pivot(ns,cn))}
+  car.rotation.y=Math.PI; // nose to +z
+  ready();
+},e=>{if(e.total)$('#ld').textContent='LOADING '+Math.round(e.loaded/e.total*100)+'%'},
+ ()=>{$('#ld').textContent='MODEL NOT FOUND — run via a web server, keep ./assets/porsche-911-gt3-rs_2023.glb'});
+
+// lane markers for the drive
+const lm=new THREE.Group();sc.add(lm);const mk=[];
+const mat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:0});
+for(let i=0;i<40;i++)for(const x of[-2.6,2.6]){const b=new THREE.Mesh(new THREE.BoxGeometry(.14,.01,1.6),mat);b.position.set(x,.005,0);b.userData.i=i;lm.add(b);mk.push(b)}
+
+// camera path
+const K=[
+[0,[4.8,1.1,6.2],[0,.5,0],36],[.10,[-5.6,1.2,4.2],[0,.55,0],34],[.22,[5.2,1.3,5.2],[0,.55,0],36],
+[.26,[6.4,1.5,2.4],[0,.7,-.1],38],[.40,[4.6,1.7,1.4],[0,.7,-.1],40],[.48,[2.7,.5,2.5],[.85,.45,1.2],46],
+[.58,[0,9,.6],[0,0,0],38],[.68,[3,.8,-6.5],[0,.65,0],36],[.78,[0,1.5,-7.5],[0,.6,0],52],
+[.88,[0,1.15,-6.2],[0,.6,0],82],[1,[9,3.5,-13],[0,.6,0],34]];
+const tp=new V3(),tt=new V3();
+function path(p){let i=0;while(i<K.length-2&&p>K[i+1][0])i++;
+  const a=K[i],b=K[i+1],t=sm(seg(p,a[0],b[0]));
+  tp.set(lerp(a[1][0],b[1][0],t),lerp(a[1][1],b[1][1],t),lerp(a[1][2],b[1][2],t));
+  tt.set(lerp(a[2][0],b[2][0],t),lerp(a[2][1],b[2][1],t),lerp(a[2][2],b[2][2],t));
+  return lerp(a[3],b[3],t)}
+
+const CH=[['c0',-.01,.09],['c1',.11,.22],['c2',.27,.4],['c3',.48,.58],['c4',.62,.72],['c5',.74,.84],['fin',.93,1.01]];
+const BG=['#f4f4f2','#d9d9d6','#17171a','#0b0b0d'],AT=[.2,.5,.9];
+const stage=$('#stage'),sw=$('#sw'),big=$('#big'),spd=$('#speed'),bar=$('#bar');
+const nums=[...document.querySelectorAll('.n')];
+let ps=0,time=0,mx=0,my=0;
+addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
+function resize(){r.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+
+function loop(){
+  requestAnimationFrame(loop);time+=.016;
+  const raw=cl(scrollY/(document.body.scrollHeight-innerHeight));
+  ps+=(raw-ps)*.07;const p=ps;bar.style.width=raw*100+'%';
+
+  const fv=path(p),asp=innerWidth/innerHeight,pull=asp<1?(1/asp)*.55:1;
+  cam.position.set(tp.x*pull+mx*.6,tp.y-my*.3+(p>.66?Math.sin(time*50)*.01*seg(p,.7,.88):0),tp.z*pull);
+  cam.lookAt(tt);cam.fov=asp<1?fv*1.25:fv;cam.updateProjectionMatrix();
+
+  // sketch -> color sweep
+  const s=lerp(3.2,-3.2,sm(seg(p,.10,.22)));
+  pC.constant=-s;sketchMat.uniforms.uS.value=s;
+  const sweeping=p>.10&&p<.22;scan.position.z=s;scan.material.opacity=sweeping?.55:0;
+  sketches.forEach(k=>k.visible=s>-3.1);
+
+  // doors open, then close
+  const open=sm(seg(p,.28,.34))*(1-sm(seg(p,.42,.47)));
+  doors.forEach(d=>d.rotation.y=d.userData.side*open*1.05);
+
+  // drive
+  const drive=seg(p,.64,.72)*(1-seg(p,.9,.96));
+  car.position.y=drive*Math.sin(time*40)*.006;car.rotation.x=drive*(.012+Math.sin(time*9)*.004);
+  const spin=drive*.8+seg(p,.46,.5)*(1-seg(p,.5,.56))*.15;wheels.forEach(w=>w.rotation.x-=spin);
+  const dm=seg(p,.62,.7)*(1-seg(p,.9,.95));mat.opacity=dm;
+  mk.forEach(b=>{b.position.z=(((b.userData.i*4-time*60*drive)%160)+160)%160-80});
+  spd.style.opacity=dm*.9;spd.style.backgroundPositionX=(time*400%200)+'px';
+
+  // background + swooshes
+  let bi=0;AT.forEach(a=>{if(p>a)bi++});
+  stage.style.background=BG[bi];document.body.classList.toggle('dk',bi>1);
+  let x=-140;AT.forEach((a,i)=>{const t=seg(p,a-.04,a+.04);if(t>0&&t<1){x=lerp(-140,140,sm(t));sw.style.background=BG[i+1]}});
+  sw.style.transform=`translateX(${x}%) skewX(-18deg)`;
+  big.style.transform=`translate(calc(-50% + ${-p*160+40}vw),-50%)`;big.style.opacity=bi<2?.14:.05;
+
+  CH.forEach(([id,a,b])=>{const e=$('#'+id),t=seg(p,a,b),o=Math.min(seg(t,0,.2),1-seg(t,.8,1));
+    e.style.opacity=o;e.style.transform=`translateY(${(t<.5?1-seg(t,0,.2):-seg(t,.8,1))*40}px)`});
+  nums.forEach(n=>{const o=parseFloat(n.closest('.ch').style.opacity||0),v=parseFloat(n.dataset.v);
+    n.textContent=(v*sm(o)).toFixed(n.dataset.d|0).replace(/\B(?=(\d{3})+(?!\d))/g,',')});
+  r.render(sc,cam);
+}
+loop();
+</script>
+</body>
+</html>
